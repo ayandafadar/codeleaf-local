@@ -1,0 +1,19 @@
+{
+  "name": "codeleaf-local",
+  "private": true,
+  "version": "1.0.0",
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
+  "scripts": {
+    "dev:backend": "npm --workspace backend run dev",
+    "dev:frontend": "npm --workspace frontend run dev",
+    "build": "npm --workspace frontend run build && npm --workspace backend run build",
+    "start": "npm --workspace backend run start",
+    "lint": "echo \"No lint command configured\""
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

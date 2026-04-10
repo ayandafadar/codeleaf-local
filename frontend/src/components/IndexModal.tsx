@@ -75,9 +75,9 @@ export default function IndexModal({ result, onClose }: IndexModalProps) {
             </p>
             <p className="text-[10px] text-gray-500">
               {result.stats.provider === 'dml'
-                ? 'AMD DirectML hardware acceleration active'
+                ? 'DirectML GPU acceleration active'
                 : result.stats.provider === 'cpu'
-                ? 'CPU mode — install DirectML for GPU acceleration'
+                ? 'CPU mode — DirectML GPU acceleration unavailable'
                 : 'Mock mode — install onnxruntime-node for real embeddings'}
             </p>
           </div>

@@ -14,7 +14,7 @@ export default function Navbar({ onSearchClick, indexed, provider }: NavbarProps
         <div className="flex items-center gap-2 px-3">
           <Leaf className="w-5 h-5 text-green-400" />
           <span className="font-semibold text-sm text-green-300 tracking-wide">
-            CodeSense
+            CodeLeaf Local
           </span>
         </div>
 
@@ -44,7 +44,7 @@ export default function Navbar({ onSearchClick, indexed, provider }: NavbarProps
         <div className="flex items-center gap-1.5 px-3">
           <div className={`w-2 h-2 rounded-full ${indexed > 0 ? 'bg-green-400 pulse-ring' : 'bg-gray-600'}`} />
           <span className="text-[11px] text-gray-500 hidden lg:inline">
-            {provider === 'dml' ? 'AMD DirectML' : provider === 'cpu' ? 'CPU' : 'Ready'}
+            {provider === 'dml' ? 'DirectML GPU' : provider === 'cpu' ? 'CPU' : 'Ready'}
           </span>
         </div>
       </nav>

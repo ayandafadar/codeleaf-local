@@ -1,5 +1,5 @@
-import { useState, useRef, useEffect, useCallback } from 'react';
-import { Search, X, Clock, Cpu, Leaf, FileCode, ChevronRight, Loader2, Sparkles, BarChart3, Zap, TrendingUp, Activity } from 'lucide-react';
+import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
+import { Search, X, Clock, Cpu, Leaf, FileCode, Loader2, Sparkles, BarChart3, Zap, TrendingUp, Activity, Gauge } from 'lucide-react';
 import { api, type SearchResultItem, type SearchResponse } from '../api';
 import CodeResultCard from './CodeResultCard';
 import type { SearchEnergyEntry } from '../App';
@@ -8,6 +8,13 @@ interface SearchModalProps {
   onClose: () => void;
   onSearchComplete?: (entry: SearchEnergyEntry) => void;
   energyHistory?: SearchEnergyEntry[];
+}
+
+function formatProviderLabel(provider: string) {
+  if (provider === 'dml') return 'DirectML GPU';
+  if (provider === 'cpu') return 'CPU Fallback';
+  if (provider === 'mock') return 'Mock Fallback';
+  return provider.toUpperCase();
 }
 
 export default function SearchModal({ onClose, onSearchComplete, energyHistory = [] }: SearchModalProps) {
@@ -21,6 +28,35 @@ export default function SearchModal({ onClose, onSearchComplete, energyHistory =
   const [selectedIdx, setSelectedIdx] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const resultsRef = useRef<HTMLDivElement>(null);
+
+  const analysis = useMemo(() => {
+    if (!results.length) {
+      return {
+        avgScore: 0,
+        topLanguage: '-',
+        topType: '-',
+      };
+    }
+
+    const avgScore =
+      results.reduce((sum, item) => sum + item.score, 0) / Math.max(results.length, 1);
+
+    const langCount: Record<string, number> = {};
+    const typeCount: Record<string, number> = {};
+    results.forEach((item) => {
+      langCount[item.language] = (langCount[item.language] || 0) + 1;
+      typeCount[item.type] = (typeCount[item.type] || 0) + 1;
+    });
+
+    const topLanguage = Object.entries(langCount).sort((a, b) => b[1] - a[1])[0]?.[0] ?? '-';
+    const topType = Object.entries(typeCount).sort((a, b) => b[1] - a[1])[0]?.[0] ?? '-';
+
+    return {
+      avgScore,
+      topLanguage,
+      topType,
+    };
+  }, [results]);
 
   useEffect(() => {
     inputRef.current?.focus();
@@ -39,7 +75,7 @@ export default function SearchModal({ onClose, onSearchComplete, energyHistory =
     setLoading(true);
     setError('');
     try {
-      const data = await api.search(q, 10);
+      const data = await api.search(q, { topK: 10 });
       setResults(data.results);
       setMeta(data.meta);
       setCarbon(data.carbon);
@@ -61,7 +97,7 @@ export default function SearchModal({ onClose, onSearchComplete, energyHistory =
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [onSearchComplete]);
 
   const handleInput = (value: string) => {
     setQuery(value);
@@ -79,6 +115,10 @@ export default function SearchModal({ onClose, onSearchComplete, energyHistory =
       setSelectedIdx((i) => Math.max(i - 1, 0));
     } else if (e.key === 'Escape') {
       onClose();
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      clearTimeout(searchTimeout.current);
+      performSearch(query);
     }
   };
 
@@ -135,7 +175,7 @@ export default function SearchModal({ onClose, onSearchComplete, energyHistory =
             </span>
             <span className="flex items-center gap-1">
               <Cpu className="w-3 h-3" />
-              {meta.provider === 'dml' ? 'AMD DirectML' : meta.provider.toUpperCase()}
+              {formatProviderLabel(meta.provider)}
             </span>
             {carbon && (
               <span className="flex items-center gap-1 ml-auto text-green-500">
@@ -143,6 +183,27 @@ export default function SearchModal({ onClose, onSearchComplete, energyHistory =
                 {carbon.savedPercent}% energy saved vs cloud
               </span>
             )}
+          </div>
+        )}
+
+        {/* ── Analysis strip ── */}
+        {results.length > 0 && (
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 px-4 py-3 border-b border-white/5 bg-gradient-to-r from-emerald-950/30 via-transparent to-transparent">
+            <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-3 py-2">
+              <div className="text-[10px] uppercase tracking-wide text-emerald-300">Average Relevance</div>
+              <div className="mt-1 flex items-center gap-1.5 text-sm text-white">
+                <Gauge className="w-3.5 h-3.5 text-emerald-300" />
+                {(analysis.avgScore * 100).toFixed(0)}%
+              </div>
+            </div>
+            <div className="rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2">
+              <div className="text-[10px] uppercase tracking-wide text-slate-400">Dominant Language</div>
+              <div className="mt-1 text-sm text-slate-100">{analysis.topLanguage}</div>
+            </div>
+            <div className="rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2">
+              <div className="text-[10px] uppercase tracking-wide text-slate-400">Most Common Type</div>
+              <div className="mt-1 text-sm text-slate-100">{analysis.topType}</div>
+            </div>
           </div>
         )}
 
@@ -165,7 +226,7 @@ export default function SearchModal({ onClose, onSearchComplete, energyHistory =
               </div>
               <div className="flex items-center justify-center gap-4 text-[11px] text-gray-600">
                 <span className="flex items-center gap-1">
-                  <Cpu className="w-3 h-3" /> AMD accelerated
+                  <Cpu className="w-3 h-3" /> GPU accelerated when available
                 </span>
                 <span className="flex items-center gap-1">
                   <Leaf className="w-3 h-3" /> Carbon aware
@@ -201,6 +262,7 @@ export default function SearchModal({ onClose, onSearchComplete, energyHistory =
               result={result}
               isSelected={idx === selectedIdx}
               index={idx}
+              query={query}
             />
           ))}
         </div>

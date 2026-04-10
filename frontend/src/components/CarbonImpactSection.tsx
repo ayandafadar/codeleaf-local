@@ -47,7 +47,7 @@ export default function CarbonImpactSection() {
             </span>
           </h2>
           <p className="text-gray-400 text-lg leading-relaxed">
-            Every cloud API call has a hidden energy footprint. CodeSense keeps your
+            Every cloud API call has a hidden energy footprint. CodeLeaf Local keeps your
             inference local — saving energy, money, and the planet.
           </p>
         </div>
@@ -288,7 +288,7 @@ export default function CarbonImpactSection() {
                 <Leaf className="w-4 h-4 text-green-400" />
               </div>
               <div className="text-left">
-                <p className="text-sm font-semibold text-white">EcoSync CodeSense</p>
+                <p className="text-sm font-semibold text-white">CodeLeaf Local</p>
              
               </div>
             </div>

@@ -6,6 +6,7 @@
 import * as path from "path";
 import * as fs from "fs";
 import type { CodeChunk } from "./scanner";
+import { resolveFromBackendRoot } from "../utils/paths";
 
 // ─────────────────────────────────────────────────────────────
 // Types
@@ -21,6 +22,15 @@ export interface IndexStats {
   totalVectors: number;
   tableName: string;
   dbPath: string;
+  provider: string | null;
+  createdAt: string | null;
+  needsReindex: boolean;
+}
+
+interface IndexMetadata {
+  provider: string;
+  createdAt: string;
+  indexedCount: number;
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -32,11 +42,13 @@ export class VectorStore {
   private table: any = null;
   private dbPath: string;
   private tableName: string;
+  private metadataPath: string;
   private lancedb: any = null;
 
   constructor(dbPath?: string, tableName?: string) {
-    this.dbPath = dbPath || path.join(process.cwd(), "data", "codesense.lance");
+    this.dbPath = dbPath || resolveFromBackendRoot("data", "codeleaf-local.lance");
     this.tableName = tableName || "code_chunks";
+    this.metadataPath = path.join(path.dirname(this.dbPath), `${this.tableName}.metadata.json`);
   }
 
   async initialize(): Promise<void> {
@@ -76,7 +88,8 @@ export class VectorStore {
    */
   async indexChunks(
     chunks: CodeChunk[],
-    embeddings: number[][]
+    embeddings: number[][],
+    metadata?: { provider?: string }
   ): Promise<{ indexed: number }> {
     if (!this.db) {
       // In-memory fallback
@@ -84,6 +97,11 @@ export class VectorStore {
         ...chunk,
         vector: embeddings[i],
       }));
+      this.writeMetadata({
+        provider: metadata?.provider || "mock",
+        createdAt: new Date().toISOString(),
+        indexedCount: chunks.length,
+      });
       console.log(`[VectorStore] Stored ${chunks.length} chunks in memory`);
       return { indexed: chunks.length };
     }
@@ -112,6 +130,11 @@ export class VectorStore {
     } catch {}
 
     this.table = await this.db.createTable(this.tableName, records);
+    this.writeMetadata({
+      provider: metadata?.provider || "mock",
+      createdAt: new Date().toISOString(),
+      indexedCount: records.length,
+    });
     console.log(`[VectorStore] ✅ Indexed ${records.length} code chunks`);
 
     return { indexed: records.length };
@@ -179,10 +202,16 @@ export class VectorStore {
       totalVectors = this.inMemoryStore.length;
     }
 
+    const metadata = this.readMetadata();
+    const needsReindex = totalVectors > 0 && (!metadata || metadata.provider === "mock");
+
     return {
       totalVectors,
       tableName: this.tableName,
       dbPath: this.dbPath,
+      provider: metadata?.provider || null,
+      createdAt: metadata?.createdAt || null,
+      needsReindex,
     };
   }
 
@@ -200,6 +229,9 @@ export class VectorStore {
     }
     this.table = null;
     this.inMemoryStore = [];
+    if (fs.existsSync(this.metadataPath)) {
+      fs.unlinkSync(this.metadataPath);
+    }
   }
 
   /**
@@ -279,6 +311,25 @@ export class VectorStore {
       normB += b[i] * b[i];
     }
     return dot / (Math.sqrt(normA) * Math.sqrt(normB) || 1);
+  }
+
+  private readMetadata(): IndexMetadata | null {
+    try {
+      if (!fs.existsSync(this.metadataPath)) {
+        return null;
+      }
+      return JSON.parse(fs.readFileSync(this.metadataPath, "utf-8")) as IndexMetadata;
+    } catch {
+      return null;
+    }
+  }
+
+  private writeMetadata(metadata: IndexMetadata): void {
+    const dir = path.dirname(this.metadataPath);
+    if (!fs.existsSync(dir)) {
+      fs.mkdirSync(dir, { recursive: true });
+    }
+    fs.writeFileSync(this.metadataPath, JSON.stringify(metadata, null, 2), "utf-8");
   }
 }
 

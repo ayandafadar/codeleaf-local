@@ -152,7 +152,7 @@ export function calculateCarbonSavings(
  */
 export function carbonSummaryText(report: CarbonReport): string {
   return [
-    `🌿 EcoSync Carbon Report`,
+    `🌿 CodeLeaf Local Carbon Report`,
     `────────────────────────────────────`,
     `Queries analyzed: ${report.queryCount}`,
     ``,

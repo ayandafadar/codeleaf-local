@@ -1,7 +1,7 @@
 {
-  "name": "ecosync-codesense-backend",
+  "name": "codeleaf-local-backend",
   "version": "1.0.0",
-  "description": "EcoSync CodeSense - AMD-accelerated local semantic code search",
+  "description": "CodeLeaf Local - AMD-accelerated local semantic code search",
   "main": "dist/index.js",
   "scripts": {
     "dev": "ts-node-dev --respawn --transpile-only src/index.ts",

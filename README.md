@@ -1,4 +1,4 @@
-# 🌿 EcoSync CodeSense
+# 🌿 CodeLeaf Local
 
 **AMD-Accelerated Local Semantic Code Search**
 
@@ -14,15 +14,29 @@ Built for the **AMD Slingshot Hackathon 2026** — demonstrating "Intelligence p
 - Node.js 18+
 - AMD GPU with DirectML support (optional — falls back to CPU)
 
+### Workspace Commands (recommended)
+
+From the project root:
+
+```bash
+npm install
+npm run dev:backend
+npm run dev:frontend
+```
+
+Production build and run:
+
+```bash
+npm run build
+npm run start
+```
+
+In production mode, the backend serves the built frontend bundle from `frontend/dist`.
+
 ### 1. Install Dependencies
 
 ```bash
-# Backend
-cd backend
-npm install
-
-# Frontend
-cd ../frontend
+# Recommended (installs backend + frontend via npm workspaces)
 npm install
 ```
 
@@ -53,6 +67,14 @@ cd frontend
 npm run dev
 # UI available at http://localhost:5173
 ```
+
+## 🌐 Deployment Notes
+
+1. Build from the repository root with `npm run build`.
+2. Set backend environment variables from `backend/.env.example`.
+3. Keep `VITE_API_BASE=/api` for same-origin API routing when backend serves frontend.
+4. Start with `npm run start` (or `npm --workspace backend run start`).
+5. Ensure your host exposes the backend `PORT` environment variable.
 
 ---
 
@@ -92,7 +114,7 @@ npm run dev
 
 ## 📊 For Judges
 
-**"Intelligence per Watt"** — CodeSense runs the complete ML inference pipeline locally on AMD hardware:
+**"Intelligence per Watt"** — CodeLeaf Local runs the complete ML inference pipeline locally on AMD hardware:
 
 - **15W TDP** (AMD Ryzen mobile) vs **300W+** (Cloud GPU cluster)
 - **96%+ energy savings** per query

@@ -1,9 +1,10 @@
 /**
- * Express API Routes for EcoSync CodeSense
+ * Express API Routes for CodeLeaf Local
  * Provides endpoints for indexing repositories and performing semantic search.
  */
 
 import { Router, Request, Response } from "express";
+import { execFile } from "child_process";
 import { scanRepository } from "../services/scanner";
 import { getEmbeddingService } from "../services/embedding";
 import { getVectorStore } from "../services/vectorStore";
@@ -29,6 +30,38 @@ let indexingState: {
 };
 
 let queryCounter = 0;
+
+// ─────────────────────────────────────────────────────────────
+// GET /api/pick-directory — Open native folder picker (Windows)
+// ─────────────────────────────────────────────────────────────
+
+router.get("/pick-directory", async (_req: Request, res: Response) => {
+  if (process.platform !== "win32") {
+    return res.status(501).json({ error: "Native folder picker is currently supported on Windows only" });
+  }
+
+  const command = [
+    "Add-Type -AssemblyName System.Windows.Forms",
+    "$dialog = New-Object System.Windows.Forms.FolderBrowserDialog",
+    "$dialog.Description = 'Select repository folder to index'",
+    "$dialog.ShowNewFolderButton = $false",
+    "$result = $dialog.ShowDialog()",
+    "if ($result -eq [System.Windows.Forms.DialogResult]::OK) { Write-Output $dialog.SelectedPath }",
+  ].join("; ");
+
+  execFile("powershell", ["-NoProfile", "-Command", command], { windowsHide: true }, (err, stdout, stderr) => {
+    if (err) {
+      return res.status(500).json({ error: stderr?.trim() || err.message });
+    }
+
+    const directory = stdout.trim();
+    if (!directory) {
+      return res.status(400).json({ error: "Folder selection cancelled" });
+    }
+
+    return res.json({ directory });
+  });
+});
 
 // ─────────────────────────────────────────────────────────────
 // POST /api/index — Index a repository
@@ -101,7 +134,9 @@ router.post("/index", async (req: Request, res: Response) => {
     // Step 3: Store in vector DB
     const vectorStore = getVectorStore();
     await vectorStore.initialize();
-    const { indexed } = await vectorStore.indexChunks(chunks, embeddings);
+    const { indexed } = await vectorStore.indexChunks(chunks, embeddings, {
+      provider: embeddingService.getProvider(),
+    });
 
     indexingState.isIndexing = false;
     indexingState.currentFile = "Done";
@@ -138,9 +173,11 @@ router.get("/index/status", async (_req: Request, res: Response) => {
     return res.json({
       ...indexingState,
       indexed: stats.totalVectors,
+      provider: stats.provider,
+      needsReindex: stats.needsReindex,
     });
   } catch {
-    return res.json({ ...indexingState, indexed: 0 });
+    return res.json({ ...indexingState, indexed: 0, provider: null, needsReindex: false });
   }
 });
 
@@ -150,8 +187,9 @@ router.get("/index/status", async (_req: Request, res: Response) => {
 
 router.post("/search", async (req: Request, res: Response) => {
   const { query, topK = 10, language, type } = req.body;
+  const queryText = typeof query === "string" ? query : "";
 
-  if (!query) {
+  if (!queryText) {
     return res.status(400).json({ error: "Missing 'query' field" });
   }
 
@@ -161,7 +199,7 @@ router.post("/search", async (req: Request, res: Response) => {
     // Step 1: Embed the query
     const embeddingService = getEmbeddingService();
     await embeddingService.initialize();
-    const queryEmbedding = await embeddingService.embed(query);
+    const queryEmbedding = await embeddingService.embed(queryText);
 
     // Step 2: Vector search — fetch ALL candidates for hybrid re-ranking
     const vectorStore = getVectorStore();
@@ -177,18 +215,18 @@ router.post("/search", async (req: Request, res: Response) => {
     const allCandidates = vectorResults;
 
     // Step 3: Hybrid re-ranking — combine vector similarity with keyword matching
-    const queryWords = query
+    const queryWords: string[] = queryText
       .toLowerCase()
       .replace(/[^a-z0-9\s]/g, " ")
       .split(/\s+/)
       .filter((w: string) => w.length > 2);
-    const queryWordSet = new Set(queryWords);
+    const queryWordSet = new Set<string>(queryWords);
 
     const hybridResults = allCandidates.map((r) => {
       const codeText = (r.chunk.code + " " + r.chunk.name + " " + r.chunk.summary)
         .toLowerCase()
         .replace(/[^a-z0-9\s]/g, " ");
-      const codeWords = codeText.split(/\s+/).filter((w: string) => w.length > 2);
+      const codeWords: string[] = codeText.split(/\s+/).filter((w: string) => w.length > 2);
       const codeWordSet = new Set(codeWords);
 
       // Keyword overlap score (Jaccard-like)
@@ -209,11 +247,11 @@ router.post("/search", async (req: Request, res: Response) => {
 
       const keywordScore = queryWordSet.size > 0
         ? (matchedWords / queryWordSet.size) * 0.5 +
-          (matchedChars / (query.length || 1)) * 0.3
+          (matchedChars / (queryText.length || 1)) * 0.3
         : 0;
 
       // Exact substring match bonus (for literal text search)
-      const queryLower = query.toLowerCase();
+      const queryLower = queryText.toLowerCase();
       const codeLower = r.chunk.code.toLowerCase();
       let substringBonus = 0;
 
@@ -310,7 +348,18 @@ router.get("/health", async (_req: Request, res: Response) => {
   const embeddingService = getEmbeddingService();
   const vectorStore = getVectorStore();
 
-  let indexStats = { totalVectors: 0, tableName: "", dbPath: "" };
+  try {
+    await embeddingService.initialize();
+  } catch {}
+
+  let indexStats = {
+    totalVectors: 0,
+    tableName: "",
+    dbPath: "",
+    provider: null as string | null,
+    createdAt: null as string | null,
+    needsReindex: false,
+  };
   try {
     await vectorStore.initialize();
     indexStats = await vectorStore.getStats();
@@ -318,9 +367,12 @@ router.get("/health", async (_req: Request, res: Response) => {
 
   return res.json({
     status: "healthy",
-    service: "EcoSync CodeSense",
+    service: "CodeLeaf Local",
     version: "1.0.0",
     provider: embeddingService.getProvider(),
+    indexProvider: indexStats.provider,
+    indexCreatedAt: indexStats.createdAt,
+    indexNeedsReindex: indexStats.needsReindex,
     indexed: indexStats.totalVectors,
     totalQueries: queryCounter,
     offline: true,

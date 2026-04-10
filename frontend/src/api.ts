@@ -1,4 +1,4 @@
-const API_BASE = '/api';
+const API_BASE = (import.meta.env.VITE_API_BASE || '/api').replace(/\/$/, '');
 
 export interface SearchResultItem {
   id: string;
@@ -34,6 +34,12 @@ export interface SearchResponse {
   };
 }
 
+export interface SearchOptions {
+  topK?: number;
+  language?: string;
+  type?: string;
+}
+
 export interface IndexResponse {
   success: boolean;
   stats: {
@@ -56,6 +62,8 @@ export interface IndexStatus {
   total: number;
   currentFile: string;
   indexed: number;
+  provider: string | null;
+  needsReindex: boolean;
 }
 
 export interface HealthResponse {
@@ -63,6 +71,9 @@ export interface HealthResponse {
   service: string;
   version: string;
   provider: string;
+  indexProvider: string | null;
+  indexCreatedAt: string | null;
+  indexNeedsReindex: boolean;
   indexed: number;
   totalQueries: number;
   offline: boolean;
@@ -87,6 +98,10 @@ export interface CarbonResponse {
   summary: string;
 }
 
+export interface PickDirectoryResponse {
+  directory: string;
+}
+
 async function request<T>(url: string, options?: RequestInit): Promise<T> {
   const res = await fetch(`${API_BASE}${url}`, {
     headers: { 'Content-Type': 'application/json' },
@@ -100,10 +115,10 @@ async function request<T>(url: string, options?: RequestInit): Promise<T> {
 }
 
 export const api = {
-  search: (query: string, topK = 10) =>
+  search: (query: string, options: SearchOptions = {}) =>
     request<SearchResponse>('/search', {
       method: 'POST',
-      body: JSON.stringify({ query, topK }),
+      body: JSON.stringify({ query, ...options }),
     }),
 
   index: (directory: string) =>
@@ -111,6 +126,8 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ directory }),
     }),
+
+  pickDirectory: () => request<PickDirectoryResponse>('/pick-directory'),
 
   indexStatus: () => request<IndexStatus>('/index/status'),
 

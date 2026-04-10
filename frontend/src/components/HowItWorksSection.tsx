@@ -14,10 +14,11 @@ const steps = [
   {
     number: '01',
     icon: <FolderOpen className="w-7 h-7" />,
-    title: 'Point to Your Repository',
+    title: 'Connect a Repository',
     description:
-      'Enter any local folder path. CodeSense recursively discovers all JavaScript, TypeScript, and Python files — skipping node_modules, .git, and build artifacts automatically.',
+      'Start with either a local project path or a Git URL. CodeLeaf Local prepares the repo and recursively discovers all JavaScript, TypeScript, TSX, and Python files while skipping build artifacts.',
     details: [
+      'Supports local folders and hosted Git repositories',
       'Recursive directory traversal',
       'Smart ignore patterns (node_modules, dist, .git)',
       'Supports monorepos & nested projects',
@@ -40,12 +41,12 @@ const steps = [
   {
     number: '03',
     icon: <Cpu className="w-7 h-7" />,
-    title: 'AMD-Accelerated Embedding',
+    title: 'DirectML-Accelerated Embedding',
     description:
-      'Each code chunk is embedded into a 384-dimensional vector using a quantized MiniLM model running through onnxruntime-node with DirectML — leveraging your AMD GPU at just 15W.',
+      'Each code chunk is embedded into a 384-dimensional vector using a quantized MiniLM model running through onnxruntime-node with DirectML when GPU acceleration is available, and falling back cleanly when it is not.',
     details: [
       'all-MiniLM-L6-v2 (quantized ONNX)',
-      'DirectML execution provider for AMD GPUs',
+      'DirectML execution provider for compatible Windows GPUs',
       'Mean-pooled + L2-normalized vectors',
     ],
     color: 'red',
@@ -72,7 +73,7 @@ const steps = [
     details: [
       'Natural language → vector in ~15ms',
       'Cosine similarity ranking',
-      'Filter by language, type, or file',
+      'Hybrid re-ranking improves relevance',
     ],
     color: 'amber',
   },
@@ -119,13 +120,13 @@ export default function HowItWorksSection() {
           <h2 className="font-display text-4xl md:text-5xl font-bold text-white">
             How{' '}
             <span className="bg-gradient-to-r from-green-400 to-emerald-300 bg-clip-text text-transparent">
-              CodeSense
+              CodeLeaf Local
             </span>{' '}
             works
           </h2>
           <p className="text-gray-400 text-lg leading-relaxed">
-            From raw source files to semantic search results in six steps —
-            all running locally on your AMD-powered machine.
+            From source code to ranked semantic results in six steps.
+            Works with local paths and hosted Git indexing flows.
           </p>
         </div>
 
@@ -218,7 +219,7 @@ export default function HowItWorksSection() {
             {[
               { label: 'Source Code', sub: '.ts .js .py', icon: <FileCode className="w-5 h-5" /> },
               { label: 'Tree-Sitter', sub: 'AST Parser', icon: <FileCode className="w-5 h-5" /> },
-              { label: 'MiniLM + DML', sub: 'AMD GPU', icon: <Cpu className="w-5 h-5" /> },
+              { label: 'MiniLM + DML', sub: 'DirectML GPU', icon: <Cpu className="w-5 h-5" /> },
               { label: 'LanceDB', sub: 'Vector Store', icon: <Database className="w-5 h-5" /> },
               { label: 'Search API', sub: 'Express.js', icon: <Search className="w-5 h-5" /> },
             ].map((node, i, arr) => (

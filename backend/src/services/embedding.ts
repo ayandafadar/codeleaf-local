@@ -8,6 +8,20 @@
 
 import * as path from "path";
 import * as fs from "fs";
+import { Readable } from "stream";
+import { resolveFromBackendRoot } from "../utils/paths";
+
+const MODEL_REPO_BASE = "https://huggingface.co/Xenova/all-MiniLM-L6-v2/resolve/main";
+const MODEL_FILES = {
+  model: {
+    remote: `${MODEL_REPO_BASE}/onnx/model_quantized.onnx?download=true`,
+    local: "model.onnx",
+  },
+  vocab: {
+    remote: `${MODEL_REPO_BASE}/vocab.txt?download=true`,
+    local: "vocab.txt",
+  },
+} as const;
 
 // ─────────────────────────────────────────────────────────────
 // Types
@@ -89,15 +103,14 @@ class SimpleTokenizer {
 export class EmbeddingService {
   private session: any = null;
   private tokenizer: SimpleTokenizer;
-  private provider: string = "cpu";
+  private provider: string = "mock";
   private modelDir: string;
   private ort: any = null;
+  private initializing: Promise<void> | null = null;
 
   constructor(modelDir?: string) {
-    this.modelDir = modelDir || path.join(process.cwd(), "models", "minilm");
-    this.tokenizer = new SimpleTokenizer(
-      path.join(this.modelDir, "vocab.txt")
-    );
+    this.modelDir = modelDir || resolveFromBackendRoot("models", "minilm");
+    this.tokenizer = new SimpleTokenizer(path.join(this.modelDir, MODEL_FILES.vocab.local));
   }
 
   /**
@@ -106,15 +119,41 @@ export class EmbeddingService {
    */
   async initialize(): Promise<void> {
     if (this.session) return;
+    if (this.initializing) {
+      await this.initializing;
+      return;
+    }
+
+    this.initializing = this.initializeInternal();
+    try {
+      await this.initializing;
+    } finally {
+      this.initializing = null;
+    }
+  }
+
+  private async initializeInternal(): Promise<void> {
+    if (this.session) return;
 
     try {
       this.ort = require("onnxruntime-node");
     } catch {
       console.warn("[Embedding] onnxruntime-node not installed, using mock embeddings");
+      this.provider = "mock";
       return;
     }
 
-    const modelPath = path.join(this.modelDir, "model.onnx");
+    const modelPath = path.join(this.modelDir, MODEL_FILES.model.local);
+
+    try {
+      await this.ensureModelAssets();
+      this.tokenizer = new SimpleTokenizer(path.join(this.modelDir, MODEL_FILES.vocab.local));
+    } catch (err) {
+      console.warn("[Embedding] Could not prepare model assets, using mock embeddings");
+      console.warn(err);
+      this.provider = "mock";
+      return;
+    }
 
     // ── Try DirectML (AMD GPU acceleration) ──
     try {
@@ -145,7 +184,41 @@ export class EmbeddingService {
     } catch (err) {
       console.warn("[Embedding] ONNX model not found at", modelPath);
       console.warn("[Embedding] Using deterministic mock embeddings for demo");
+      this.provider = "mock";
     }
+  }
+
+  private async ensureModelAssets(): Promise<void> {
+    if (!fs.existsSync(this.modelDir)) {
+      fs.mkdirSync(this.modelDir, { recursive: true });
+    }
+
+    await Promise.all(
+      Object.values(MODEL_FILES).map(async ({ remote, local }) => {
+        const destination = path.join(this.modelDir, local);
+        if (fs.existsSync(destination) && fs.statSync(destination).size > 0) {
+          return;
+        }
+        console.log(`[Embedding] Downloading ${local}...`);
+        await this.downloadFile(remote, destination);
+      })
+    );
+  }
+
+  private async downloadFile(url: string, destination: string): Promise<void> {
+    const response = await fetch(url);
+    if (!response.ok || !response.body) {
+      throw new Error(`Failed to download model asset from ${url}: ${response.status} ${response.statusText}`);
+    }
+
+    await new Promise<void>((resolve, reject) => {
+      const fileStream = fs.createWriteStream(destination);
+      const readable = Readable.fromWeb(response.body as globalThis.ReadableStream<Uint8Array>);
+      readable.pipe(fileStream);
+      readable.on("error", reject);
+      fileStream.on("finish", () => resolve());
+      fileStream.on("error", reject);
+    });
   }
 
   /**

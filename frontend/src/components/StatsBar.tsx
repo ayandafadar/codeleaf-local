@@ -50,7 +50,7 @@ export default function StatsBar({ health }: StatsBarProps) {
         {/* Tagline */}
         <div className="mt-6 pt-4 border-t border-white/5 flex items-center justify-between">
           <p className="text-xs text-gray-600">
-            EcoSync CodeSense 
+            CodeLeaf Local 
           </p>
           <p className="text-xs text-gray-600 hidden sm:block">
             "Your code never leaves your laptop. No cloud costs, no privacy leaks."
