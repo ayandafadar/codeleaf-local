@@ -1,4 +1,4 @@
-# 🌿 CodeLeaf Local
+# CodeLeaf Local
 
 **AMD-Accelerated Local Semantic Code Search**
 
@@ -8,7 +8,7 @@ Built for the **AMD Slingshot Hackathon 2026** — demonstrating "Intelligence p
 
 ---
 
-## 🚀 Quick Start
+## Quick Start
 
 ### Prerequisites
 - Node.js 18+
@@ -68,7 +68,7 @@ npm run dev
 # UI available at http://localhost:5173
 ```
 
-## 🌐 Deployment Notes
+## Deployment Notes
 
 1. Build from the repository root with `npm run build`.
 2. Set backend environment variables from `backend/.env.example`.
@@ -78,7 +78,7 @@ npm run dev
 
 ---
 
-## 🏗 Architecture
+## Architecture
 
 ```
 ┌─────────────────────────────────────────────────────┐
@@ -101,7 +101,7 @@ npm run dev
 └──────────────────────────────────────────────────────┘
 ```
 
-## 🔑 Key Features
+## Key Features
 
 | Feature | Description |
 |---------|-------------|
@@ -111,18 +111,6 @@ npm run dev
 | **Carbon Calculator** | Real-time energy savings vs cloud GPU |
 | **100% Offline** | Zero data transmission, complete privacy |
 | **Spotlight Search** | Command palette UI (⌘K) with syntax highlighting |
-
-## 📊 For Judges
-
-**"Intelligence per Watt"** — CodeLeaf Local runs the complete ML inference pipeline locally on AMD hardware:
-
-- **15W TDP** (AMD Ryzen mobile) vs **300W+** (Cloud GPU cluster)
-- **96%+ energy savings** per query
-- **Zero network latency** — inference happens on-device
-- **Complete privacy** — code never leaves the developer's machine
-- **No API costs** — no per-token billing, no rate limits
-
----
 
 ## 📁 Project Structure
 
@@ -150,7 +138,3 @@ frontend/
     api.ts              # API client
     App.tsx             # Root component
 ```
-
-## License
-
-MIT
